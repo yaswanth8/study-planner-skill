@@ -1,0 +1,53 @@
+{
+  "skill_name": "study-planner",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I'm taking the AWS Solutions Architect Associate exam on February 14. I use EC2 and S3 at work but never touched VPC design. I can do about an hour on weeknights and 2 hours on Saturday, Sundays off. Make me a study plan.",
+      "expected_output": "No questions. A plan with a goal line (kind cert, deadline Feb 14, checkable done_means), 6-10 topics following the SAA exam domains with hours weighted to VPC (their gap) and lighter on EC2/S3, the first two weeks day by day within 48 min weekdays / 96 min Saturday, a daily short quiz, 2 timed practice tests in the final stretch on Saturdays, nothing on Sundays or Feb 14, and a totals line. Offers to save.",
+      "files": ["evals/files/aws-spec.json"],
+      "assertions": [
+        "Asks no questions before giving the plan",
+        "States a concrete, checkable done-means (e.g. a practice test score)",
+        "Gives VPC/networking more hours than EC2 or S3",
+        "No session on a Sunday or on the exam day",
+        "Includes at least 2 timed practice tests before Feb 14",
+        "Includes a short daily quiz or review of due cards",
+        "Ends with a totals line and offers to save"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "help me prep for software engineering interviews",
+      "expected_output": "Asks at most two questions in one message: when the interviews are (deadline) and how much time a day, possibly the starting level. Does not produce a full plan without a date, or proposes a default date clearly labelled as an assumption.",
+      "assertions": [
+        "Asks at most two questions, in a single message",
+        "Asks for the interview date or deadline",
+        "Asks how much time they can study per day",
+        "Does not ask about tools, formats or which resources they use"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "quiz me on VPC networking. here are my notes: security groups are stateful and allow rules only. NACLs are stateless, apply to subnets, have allow and deny rules evaluated in number order. A public subnet has a route to an internet gateway. NAT gateway lets private subnets reach the internet, lives in a public subnet. VPC peering is not transitive.",
+      "expected_output": "Makes about 5-7 single-fact cards from the notes, then asks ONE question at a time without revealing the answer, waits for the user's reply before grading.",
+      "assertions": [
+        "Asks exactly one quiz question and stops to wait for the answer",
+        "Does not show the answer alongside the question",
+        "Questions come from the user's notes, one fact each"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "I fell behind on my study plan, I was sick for a week. Here's where I am:\nGoal: CompTIA Security+ on Jan 30. Done: Threats and attacks (all), Cryptography (2 of 4 sessions). Not started: Identity and access, Network security, Operations and incident response, Governance and risk. I study 1 hour every day except Sunday.",
+      "expected_output": "Leads with an honest status (behind, how much remains vs time left), does not blame, re-plans from today keeping done work, drops missed quizzes rather than piling them on, keeps practice tests before Jan 30, and if it doesn't fit says so with options (more time, cut lowest-weight topic, move date) and recommends one.",
+      "assertions": [
+        "States how much is left versus the time left before Jan 30",
+        "Does not pile all missed sessions onto today",
+        "Keeps at least one practice test before the exam",
+        "If the plan does not fit, offers concrete options and recommends one",
+        "Tone is encouraging, no blame"
+      ]
+    }
+  ]
+}

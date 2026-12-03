@@ -1,0 +1,39 @@
+{
+ "id": "aws-saa",
+ "goal": "Pass AWS Solutions Architect Associate",
+ "kind": "cert",
+ "done_means": "80%+ on two full practice tests, then pass",
+ "start": "2026-12-07",
+ "deadline": "2027-02-14",
+ "capacity": {
+  "mon": 60,
+  "tue": 60,
+  "wed": 60,
+  "thu": 60,
+  "fri": 30,
+  "sat": 120,
+  "sun": 0
+ },
+ "topics": [
+  {
+   "title": "IAM and security",
+   "hours": 5
+  },
+  {
+   "title": "VPC networking",
+   "hours": 6
+  },
+  {
+   "title": "EC2, ELB and Auto Scaling",
+   "hours": 5
+  },
+  {
+   "title": "S3 and storage",
+   "hours": 4
+  },
+  {
+   "title": "Databases",
+   "hours": 4
+  }
+ ]
+}

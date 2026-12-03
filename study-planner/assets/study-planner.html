@@ -1,0 +1,407 @@
+<title>Study Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a study desk. Header with goal, countdown and progress; Today (sessions + quiz) beside Topics; then the next two weeks and a streak grid. */
+:root {
+  --bg: #f5f3ee; --surface: #fffdf8; --fg: #1f2421; --muted: #646b66; --line: #e1ddd3;
+  --accent: #2c6e5a; --accent-soft: #dfeee8; --warn: #b5541c; --warn-soft: #fbe8dc; --ok: #2c6e5a; --done: #8b8f8a;
+  --heat0: #e9e6de; --heat1: #b9dccd; --heat2: #6fb59a; --heat3: #2c6e5a;
+  --again: #b5413a; --hard: #a76b12; --good: #2c6e5a; --easy: #2f5d8a;
+  --serif: "Fraunces", Georgia, serif; --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141615; --surface: #1c1f1d; --fg: #e8ebe8; --muted: #9da49f; --line: #303532;
+  --accent: #7fcfb1; --accent-soft: #1d3029; --warn: #f0a070; --warn-soft: #3a261a; --ok: #7fcfb1; --done: #7c827e;
+  --heat0: #262a28; --heat1: #24473b; --heat2: #3f8a6e; --heat3: #7fcfb1;
+  --again: #ef8a83; --hard: #e3b35e; --good: #7fcfb1; --easy: #8db8e3; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141615; --surface: #1c1f1d; --fg: #e8ebe8; --muted: #9da49f; --line: #303532;
+  --accent: #7fcfb1; --accent-soft: #1d3029; --warn: #f0a070; --warn-soft: #3a261a; --ok: #7fcfb1; --done: #7c827e;
+  --heat0: #262a28; --heat1: #24473b; --heat2: #3f8a6e; --heat3: #7fcfb1;
+  --again: #ef8a83; --hard: #e3b35e; --good: #7fcfb1; --easy: #8db8e3; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.45;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)) }
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 22px }
+h1 { font-family: var(--serif); font-weight: 650; font-size: 1.9rem; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere }
+h2 { font-size: 0.78rem; margin: 0; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600 }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px }
+.top > div:first-child { min-width: 0; flex: 1 1 320px }
+.sub { color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center }
+.pill { font-size: 0.78rem; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent) }
+.pill.warn { background: var(--warn-soft); color: var(--warn) }
+.progress { display: flex; align-items: center; gap: 12px }
+.ring { width: 68px; height: 68px }
+.ring text { font: 600 15px var(--sans); fill: var(--fg) }
+.big { font-family: var(--serif); font-size: 1.15rem }
+.count { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums }
+.note { padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); border: 1px solid var(--line) }
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; min-width: 0 }
+.sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.s { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 6px 4px; border-radius: 6px }
+.s:hover { background: var(--bg) }
+.s input { margin: 3px 0 0; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer }
+.s label { cursor: pointer; overflow-wrap: anywhere; font-size: 0.93rem }
+.s.done label { color: var(--done); text-decoration: line-through }
+.s .mins { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 2px }
+.s .when { display: block; font-size: 0.74rem; color: var(--warn) }
+.kind { display: inline-block; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-right: 6px }
+.kind.mock { color: var(--warn) }
+.empty-line { color: var(--muted); font-style: italic; font-size: 0.9rem; margin: 0 }
+.quiz { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px }
+.quiz-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; background: var(--bg); display: grid; gap: 10px; min-height: 140px }
+.card .topic { font-size: 0.75rem; color: var(--muted) }
+.card .q { font-family: var(--serif); font-size: 1.15rem; overflow-wrap: anywhere; white-space: pre-wrap }
+.card .a { border-top: 1px dashed var(--line); padding-top: 10px; overflow-wrap: anywhere; white-space: pre-wrap }
+.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+.grades button { font-weight: 600; padding: 8px 4px; display: grid; gap: 1px }
+.grades button small { font-weight: 400; font-size: 0.7rem; color: var(--muted) }
+.grades .again { color: var(--again) } .grades .hard { color: var(--hard) } .grades .good { color: var(--good) } .grades .easy { color: var(--easy) }
+.topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px }
+.topic-row { display: grid; gap: 4px }
+.topic-row .line { display: flex; justify-content: space-between; gap: 10px; font-size: 0.9rem }
+.topic-row .line span:first-child { overflow-wrap: anywhere; min-width: 0 }
+.topic-row .acc { font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap }
+.topic-row .acc.weak { color: var(--warn); font-weight: 600 }
+.bar { height: 7px; background: var(--line); border-radius: 99px; overflow: hidden }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; min-width: 0 }
+.day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset }
+.day.off { background: transparent; border-style: dashed }
+.day.deadline { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) inset }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px }
+.day-name { font-weight: 600 }
+.day-date { font-size: 0.76rem; color: var(--muted) }
+.day ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.82rem }
+.day li { overflow-wrap: anywhere }
+.day li.done { color: var(--done); text-decoration: line-through }
+.heat-wrap { overflow-x: auto }
+.heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px); gap: 3px; width: max-content }
+.heat i { width: 13px; height: 13px; border-radius: 3px; background: var(--heat0) }
+.heat i.l1 { background: var(--heat1) } .heat i.l2 { background: var(--heat2) } .heat i.l3 { background: var(--heat3) }
+.heat i.fut { background: transparent; border: 1px dashed var(--line) }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted) }
+button { font: inherit; font-size: 0.85rem; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 6px 12px; cursor: pointer }
+button:hover { border-color: var(--accent) }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600 }
+button.link { border: 0; background: none; color: var(--accent); padding: 0; font-weight: 500 }
+button:disabled { opacity: 0.45; cursor: default }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+select { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 7px; padding: 5px 8px; max-width: 100% }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 32px; text-align: center; color: var(--muted) }
+.empty code { background: var(--surface); padding: 1px 6px; border-radius: 4px; color: var(--fg); overflow-wrap: anywhere }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; max-width: calc(100vw - 32px) }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr } h1 { font-size: 1.55rem } }
+@media (max-width: 420px) { .days { grid-template-columns: 1fr 1fr } .grades button small { display: none } }
+</style>
+
+<main>
+  <header class="top">
+    <div>
+      <h1 id="title">Study Planner</h1>
+      <p class="sub" id="sub">A plan you can finish, a quiz that makes it stick. Tick sessions and quiz here; Claude sees it.</p>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="progress" id="progress" hidden>
+      <svg class="ring" viewBox="0 0 68 68" role="img" id="ring" aria-label="No sessions yet">
+        <circle cx="34" cy="34" r="28" fill="none" stroke="var(--line)" stroke-width="7"/>
+        <circle id="ring-arc" cx="34" cy="34" r="28" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" transform="rotate(-90 34 34)" stroke-dasharray="0 176"/>
+        <text x="34" y="39" text-anchor="middle" id="ring-txt">–</text>
+      </svg>
+      <div>
+        <div class="big" id="p-count">0 of 0 sessions</div>
+        <div class="count" id="p-mins"></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="picker" hidden><label class="count" for="plan-select">Plan </label><select id="plan-select"></select></div>
+  <div class="note" id="status" hidden></div>
+
+  <div class="empty" id="empty" hidden>
+    <p><strong>No study plan yet.</strong></p>
+    <p>Tell Claude your goal, for example <code>study plan: AWS Solutions Architect by Feb 14, about an hour on weekdays</code></p>
+  </div>
+
+  <section id="plan" hidden style="display:grid;gap:22px">
+    <div class="grid">
+      <section class="panel" aria-labelledby="h-today">
+        <h2 id="h-today">Today</h2>
+        <ul class="sessions" id="today"></ul>
+        <div class="quiz" id="quiz">
+          <div class="quiz-head">
+            <div><strong id="due-n">0 cards due</strong> <span class="count" id="due-sub"></span></div>
+            <button class="primary" id="start">Start quiz</button>
+          </div>
+          <div class="card" id="card" hidden>
+            <div class="topic" id="c-topic"></div>
+            <div class="q" id="c-q"></div>
+            <div class="a" id="c-a" hidden></div>
+            <button id="show">Show answer</button>
+            <div class="grades" id="grades" hidden>
+              <button class="again" data-g="again">Again<small>forgot</small></button>
+              <button class="hard" data-g="hard">Hard<small>slow</small></button>
+              <button class="good" data-g="good">Good<small>got it</small></button>
+              <button class="easy" data-g="easy">Easy<small>instant</small></button>
+            </div>
+            <div class="count" id="c-left"></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="h-topics">
+        <h2 id="h-topics">Topics</h2>
+        <ul class="topics" id="topics"></ul>
+        <div class="legend"><span>Bar: sessions done</span><span>%: quiz accuracy, last 30 days</span></div>
+      </section>
+    </div>
+    <section aria-labelledby="h-next" style="display:grid;gap:10px">
+      <h2 id="h-next">Next 14 days</h2>
+      <div class="days" id="days"></div>
+    </section>
+    <section class="panel" aria-labelledby="h-streak">
+      <h2 id="h-streak">Study days</h2>
+      <div class="heat-wrap"><div class="heat" id="heat" role="img" aria-label="Study activity"></div></div>
+      <div class="legend" id="streak"></div>
+    </section>
+  </section>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e };
+  const toast = (m) => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2400) };
+  const status = (m) => { $('status').textContent = m || ''; $('status').hidden = !m };
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1) };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d) };
+  const between = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+  const hm = (m) => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h} h ${r} m` : `${h} h`) : `${r} m` };
+  const fmt = (s, o) => { try { return parse(s).toLocaleDateString(undefined, o || { month: 'short', day: 'numeric' }) } catch { return s } };
+  const today = ymd(new Date());
+
+  // Same rules as scripts/srs.py
+  const INTERVAL = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
+  function schedule(card, g, deadline) {
+    let box = Number(card.box || 0), wait, lapses = Number(card.lapses || 0);
+    if (g === 'again') { box = 1; wait = 1; lapses += 1 }
+    else if (g === 'hard') { box = Math.max(1, box); wait = Math.max(1, Math.floor(INTERVAL[box] / 2)) }
+    else { box = Math.min(5, Math.max(1, box + (g === 'good' ? 1 : 2))); wait = INTERVAL[box] }
+    if (deadline) { const left = between(today, deadline); wait = left > 1 ? Math.min(wait, Math.max(1, Math.floor(left / 2))) : 1 }
+    const hist = (Array.isArray(card.hist) ? card.hist : []).slice(-9).concat([{ d: today, g }]);
+    return { box, due: addDays(today, wait), last: today, reps: Number(card.reps || 0) + 1, lapses, hist };
+  }
+
+  let db = null, canWrite = false, plans = [], cards = [], current = null, writing = false;
+  let queue = [], retry = new Set(), showing = false, sitting = { n: 0, right: 0 };
+
+  const plan = () => plans.find(p => p.id === current) || null;
+  const planCards = () => cards.filter(c => c.plan === current && !c.suspended);
+  const dueCards = () => planCards().filter(c => String(c.due || today) <= today)
+    .sort((a, b) => String(a.due || '').localeCompare(String(b.due || '')) || (a.box || 0) - (b.box || 0) || (b.lapses || 0) - (a.lapses || 0));
+  const topicTitle = (p, id) => (p.topics || []).find(t => t.id === id)?.title || '';
+  const work = (p) => (p.sessions || []).filter(s => s.kind !== 'review');
+
+  function denied(e) { return e?.code === 'not_granted' || e?.code === 'permission_denied' }
+
+  async function saveSessions(p, sessions, msg) {
+    if (!db || !canWrite) { toast('You can view this plan but not change it.'); return false }
+    if (writing) { toast('Saving, one moment…'); return false }
+    writing = true;
+    try { await db.doc('plans/' + p.id).update({ sessions, updated: new Date().toISOString() }); if (msg) toast(msg); return true }
+    catch (e) { toast(denied(e) ? 'You can view this plan but not change it.' : 'Could not save. Try again.'); return false }
+    finally { writing = false }
+  }
+
+  function sessionRow(p, s, showDate) {
+    const li = el('li', 's' + (s.done ? ' done' : ''));
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!s.done; cb.id = 'ss-' + s.id; cb.disabled = !canWrite;
+    const lab = el('label'); lab.htmlFor = cb.id;
+    lab.append(el('span', 'kind' + (s.kind === 'mock' ? ' mock' : ''), s.kind === 'mock' ? 'test' : s.kind), document.createTextNode(s.text || ''));
+    if (showDate) lab.append(el('span', 'when', 'from ' + fmt(s.date, { weekday: 'short', month: 'short', day: 'numeric' })));
+    cb.onchange = async () => {
+      const sessions = (p.sessions || []).map(x => x.id === s.id ? { ...x, done: cb.checked, doneAt: cb.checked ? new Date().toISOString() : null } : x);
+      if (!await saveSessions(p, sessions, cb.checked ? 'Nice. Logged.' : 'Unticked.')) cb.checked = !cb.checked;
+    };
+    li.append(cb, lab, el('span', 'mins', hm(s.mins)));
+    return li;
+  }
+
+  function render() {
+    const p = plan();
+    $('empty').hidden = !!p || !db; $('plan').hidden = !p; $('progress').hidden = !p;
+    const sel = $('plan-select'); sel.replaceChildren();
+    plans.forEach(x => { const o = el('option', null, x.goal || x.id); o.value = x.id; o.selected = x.id === current; sel.append(o) });
+    $('picker').hidden = plans.length < 2;
+    if (!p) { $('title').textContent = 'Study Planner'; $('meta').replaceChildren(); return }
+
+    $('title').textContent = p.goal || 'Study plan';
+    $('sub').textContent = p.done_means ? 'Done means: ' + p.done_means : 'Tick sessions and quiz here; Claude sees it.';
+    const meta = $('meta'); meta.replaceChildren();
+    const left = p.deadline ? between(today, p.deadline) : null;
+    if (p.deadline) meta.append(el('span', 'pill' + (left <= 7 ? ' warn' : ''), left > 0 ? `${left} day${left === 1 ? '' : 's'} to ${fmt(p.deadline)}` : left === 0 ? 'Deadline is today' : `Deadline passed ${fmt(p.deadline)}`));
+
+    const w = work(p), done = w.filter(s => s.done);
+    const behind = w.filter(s => s.date < today && !s.done);
+    const behindM = behind.reduce((a, s) => a + (s.mins || 0), 0);
+    if (left == null || left >= 0) meta.append(el('span', 'pill' + (behindM > 60 ? ' warn' : ''), behindM === 0 ? 'On track' : `Behind by ${hm(behindM)}`));
+    if (p.status && p.status !== 'active') meta.append(el('span', 'pill', p.status));
+
+    const pct = w.length ? done.length / w.length : 0, C = 2 * Math.PI * 28;
+    $('ring-arc').setAttribute('stroke-dasharray', `${(pct * C).toFixed(1)} ${C.toFixed(1)}`);
+    $('ring-txt').textContent = Math.round(pct * 100) + '%';
+    $('ring').setAttribute('aria-label', `${done.length} of ${w.length} sessions done`);
+    $('p-count').textContent = `${done.length} of ${w.length} sessions`;
+    $('p-mins').textContent = `${hm(done.reduce((a, s) => a + (s.mins || 0), 0))} of ${hm(w.reduce((a, s) => a + (s.mins || 0), 0))} studied`;
+
+    // Today: today's sessions (quiz shown below instead of its row), then up to 3 overdue
+    const ul = $('today'); ul.replaceChildren();
+    const todays = (p.sessions || []).filter(s => s.date === today && s.kind !== 'review');
+    todays.forEach(s => ul.append(sessionRow(p, s, false)));
+    behind.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3).forEach(s => ul.append(sessionRow(p, s, true)));
+    if (!ul.children.length) ul.append(el('li', 'empty-line', left != null && left < 0 ? 'This plan has ended.' : 'No sessions today. A quick quiz still counts.'));
+
+    renderQuizHead();
+    renderTopics(p);
+    renderDays(p);
+    renderHeat(p);
+  }
+
+  function renderQuizHead() {
+    const due = dueCards();
+    const total = planCards().length;
+    $('due-n').textContent = `${due.length} card${due.length === 1 ? '' : 's'} due`;
+    $('due-sub').textContent = total ? `of ${total}` : 'Ask Claude to make cards after a session';
+    $('start').hidden = !due.length || !!queue.length;
+    $('start').disabled = !canWrite;
+    if (!queue.length) $('card').hidden = true;
+  }
+
+  function renderTopics(p) {
+    const ul = $('topics'); ul.replaceChildren();
+    const since = addDays(today, -30);
+    (p.topics || []).forEach(t => {
+      const mine = work(p).filter(s => s.topic === t.id), d = mine.filter(s => s.done).length;
+      let g = 0, r = 0;
+      planCards().filter(c => c.topic === t.id).forEach(c => (c.hist || []).forEach(h => { if (h.d >= since) { g++; if (h.g !== 'again') r++ } }));
+      const acc = g ? Math.round(100 * r / g) : null;
+      const li = el('li', 'topic-row'), line = el('div', 'line');
+      line.append(el('span', null, t.title), el('span', 'acc' + (acc != null && g >= 3 && acc < 70 ? ' weak' : ''), acc == null ? `${d}/${mine.length}` : `${d}/${mine.length} · ${acc}%`));
+      const bar = el('div', 'bar'), i = el('i'); i.style.width = (mine.length ? 100 * d / mine.length : 0) + '%'; bar.append(i);
+      bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${t.title}: ${d} of ${mine.length} sessions done${acc != null ? `, quiz accuracy ${acc}%` : ''}`);
+      li.append(line, bar); ul.append(li);
+    });
+    if (!ul.children.length) ul.append(el('li', 'empty-line', 'No topics yet.'));
+  }
+
+  function renderDays(p) {
+    const box = $('days'); box.replaceChildren();
+    const by = {}; (p.sessions || []).forEach(s => (by[s.date] = by[s.date] || []).push(s));
+    for (let i = 0; i < 14; i++) {
+      const k = addDays(today, i), list = by[k] || [];
+      const isDl = k === p.deadline;
+      if (p.deadline && k > p.deadline) break;
+      const card = el('div', 'day' + (i === 0 ? ' today' : '') + (isDl ? ' deadline' : '') + (!list.length && !isDl ? ' off' : ''));
+      const head = el('div', 'day-head');
+      head.append(el('span', 'day-name', i === 0 ? 'Today' : fmt(k, { weekday: 'short' })), el('span', 'day-date', fmt(k)));
+      card.append(head);
+      if (isDl) card.append(el('div', 'count', 'Deadline. Good luck.'));
+      const ul = el('ul');
+      list.forEach(s => ul.append(el('li', s.done ? 'done' : null, `${s.kind === 'review' ? 'Quiz' : s.text.replace(/: questions, then add quiz cards for what you missed/, '')} · ${hm(s.mins)}`)));
+      if (list.length) card.append(ul);
+      else if (!isDl) card.append(el('div', 'count', 'Rest'));
+      box.append(card);
+    }
+  }
+
+  function renderHeat(p) {
+    const act = {};
+    (p.sessions || []).forEach(s => { if (s.done) { const k = String(s.doneAt || s.date).slice(0, 10); act[k] = (act[k] || 0) + (s.mins || 0) } });
+    planCards().forEach(c => (c.hist || []).forEach(h => act[h.d] = (act[h.d] || 0) + 1));
+    const heat = $('heat'); heat.replaceChildren();
+    const weeks = 12, t = parse(today), dow = (t.getDay() + 6) % 7;
+    const first = addDays(today, -(weeks - 1) * 7 - dow);
+    for (let i = 0; i < weeks * 7; i++) {
+      const k = addDays(first, i), v = act[k] || 0;
+      const c = el('i', k > today ? 'fut' : v >= 60 ? 'l3' : v >= 25 ? 'l2' : v > 0 ? 'l1' : null);
+      c.title = `${fmt(k)}: ${v ? 'studied' : 'no study'}`;
+      heat.append(c);
+    }
+    let streak = 0, k = act[today] ? today : addDays(today, -1);
+    while (act[k]) { streak++; k = addDays(k, -1) }
+    const days = Object.keys(act).filter(x => x <= today).length;
+    const s = $('streak'); s.replaceChildren(el('span', null, `Streak: ${streak} day${streak === 1 ? '' : 's'}`), el('span', null, `${days} study day${days === 1 ? '' : 's'} so far`));
+  }
+
+  // Quiz
+  function nextCard() {
+    showing = false;
+    $('c-a').hidden = true; $('grades').hidden = true; $('show').hidden = false;
+    if (!queue.length) {
+      $('card').hidden = true;
+      if (sitting.n) toast(`Quiz done: ${sitting.right} of ${sitting.n} right.`);
+      sitting = { n: 0, right: 0 }; retry = new Set();
+      renderQuizHead(); return;
+    }
+    const c = queue[0], p = plan();
+    $('card').hidden = false;
+    $('c-topic').textContent = (topicTitle(p, c.topic) || 'General') + (retry.has(c.id) ? ' · again' : '');
+    $('c-q').textContent = c.q || '';
+    $('c-a').textContent = c.a || '';
+    $('c-left').textContent = `${queue.length} left`;
+    $('show').focus();
+  }
+  $('start').onclick = () => { queue = dueCards().slice(0, 20); sitting = { n: 0, right: 0 }; $('start').hidden = true; nextCard() };
+  $('show').onclick = () => { showing = true; $('c-a').hidden = false; $('grades').hidden = false; $('show').hidden = true; $('grades').querySelector('.good').focus() };
+  $('grades').onclick = async (e) => {
+    const b = e.target.closest('button[data-g]'); if (!b || !queue.length) return;
+    const g = b.dataset.g, c = queue.shift();
+    if (retry.has(c.id)) { nextCard(); return }  // second look at a miss in the same sitting: no reschedule
+    sitting.n++; if (g !== 'again') sitting.right++;
+    if (g === 'again') { retry.add(c.id); queue.push(c) }
+    const upd = schedule(c, g, plan()?.deadline);
+    Object.assign(c, upd);
+    nextCard();
+    try { await db.doc('cards/' + c.id).update(upd) }
+    catch (err) { toast(denied(err) ? 'You can view these cards but not grade them.' : 'Could not save that grade.') }
+  };
+  document.addEventListener('keydown', (e) => {
+    if ($('card').hidden || e.target.closest('input, select, textarea')) return;
+    if (!showing && e.key === ' ' && document.activeElement !== $('show')) { e.preventDefault(); $('show').click() }
+    else if (showing && '1234'.includes(e.key)) $('grades').querySelectorAll('button')[Number(e.key) - 1].click();
+  });
+  $('plan-select').onchange = (e) => { current = e.target.value; queue = []; render() };
+
+  render();
+  (async () => {
+    const api = window.claude && window.claude.use ? window.claude.use : null;
+    db = api ? await api('db') : null;
+    if (!db) { status('Open this page in Claude to see your study plan.'); $('empty').hidden = false; return }
+    canWrite = true;
+    try { const user = await api('user'); const c = await user?.can?.('data.write'); if (c === false) canWrite = false } catch {}
+    let loaded = false;
+    const timer = setTimeout(() => { if (!loaded) status('Your plan can’t be reached yet. It will appear when the connection returns.') }, 10000);
+    db.collection('plans').onSnapshot((snap) => {
+      if (!snap.metadata?.fromCache) { loaded = true; clearTimeout(timer); status('') }
+      plans = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(p => p && p.goal)
+        .sort((a, b) => ((a.status || 'active') === 'active' ? 0 : 1) - ((b.status || 'active') === 'active' ? 0 : 1) || String(a.deadline || '').localeCompare(String(b.deadline || '')));
+      if (!plans.some(p => p.id === current)) current = plans[0]?.id || null;
+      if (!queue.length) render(); else renderTopics(plan());
+    }, () => { clearTimeout(timer); status('The plan stopped updating. Reload the page to reconnect.') });
+    db.collection('cards').onSnapshot((snap) => {
+      cards = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      if (queue.length) { const by = Object.fromEntries(cards.map(c => [c.id, c])); queue = queue.map(c => ({ ...(by[c.id] || c), ...c })) }
+      else if (plan()) render();
+    }, () => {});
+  })();
+})();
+</script>
