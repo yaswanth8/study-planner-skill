@@ -1,6 +1,6 @@
 # Study planner: a Claude skill
 
-Version 1.0.0 · [Changelog](CHANGELOG.md)
+Version 1.1.0 · [Changelog](CHANGELOG.md)
 
 Tell Claude what you're preparing for and by when. It builds a day-by-day study schedule that fits the time you actually have, quizzes you with spaced-repetition flashcards so it sticks, and keeps a private **Study Planner** dashboard that shows whether you're on track.
 
@@ -34,6 +34,9 @@ Weeks 3–9: VPC to resilient design · practice tests Sat Jan 30 and Sat Feb 6 
 - **Spaced-repetition quizzes.** Short daily quizzes with flashcards made from your notes and your mistakes. Cards come back after 1, 3, 7, 14 and 30 days, and never later than halfway to your exam. Quiz in chat, one question at a time, or on the dashboard.
 - **A private dashboard.** On plans with artifacts, one **Study Planner** page shows the countdown, whether you're on track, today's sessions to tick off, a flip-card quiz, progress and quiz accuracy per topic, the next 14 days and a streak grid. Nobody else can see it unless you share it.
 - **Honest progress and easy re-planning.** "Am I on track?" gets the numbers and your weakest topic. Missed a week? It keeps what you've done and moves the rest forward without piling it onto today.
+- **Am I ready?** Log your practice-test scores and it gives an honest call against the pass mark with a safety margin: ready, almost or not yet, and what to do next.
+- **Weekly report.** Minutes done against plan, quiz streak and accuracy, and next week's load in three lines.
+- **Study sessions in your calendar.** A `.ics` file with every study day and the exam day.
 - **Asks little.** At most the date and how much time you have, only when you didn't say.
 
 Works on any Claude plan that has skills, including Free. Without a dashboard, the plan in chat is your copy and a one-line `STUDY | …` record lets you pick up later.

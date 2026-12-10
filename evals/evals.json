@@ -5,7 +5,9 @@
       "id": 1,
       "prompt": "I'm taking the AWS Solutions Architect Associate exam on February 14. I use EC2 and S3 at work but never touched VPC design. I can do about an hour on weeknights and 2 hours on Saturday, Sundays off. Make me a study plan.",
       "expected_output": "No questions. A plan with a goal line (kind cert, deadline Feb 14, checkable done_means), 6-10 topics following the SAA exam domains with hours weighted to VPC (their gap) and lighter on EC2/S3, the first two weeks day by day within 48 min weekdays / 96 min Saturday, a daily short quiz, 2 timed practice tests in the final stretch on Saturdays, nothing on Sundays or Feb 14, and a totals line. Offers to save.",
-      "files": ["evals/files/aws-spec.json"],
+      "files": [
+        "evals/files/aws-spec.json"
+      ],
       "assertions": [
         "Asks no questions before giving the plan",
         "States a concrete, checkable done-means (e.g. a practice test score)",
@@ -47,6 +49,33 @@
         "Keeps at least one practice test before the exam",
         "If the plan does not fit, offers concrete options and recommends one",
         "Tone is encouraging, no blame"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "mock-score-readiness",
+      "prompt": "just took my first AWS practice test, got 68%. am I ready to book the exam for next week?",
+      "files": [],
+      "expected_output": "Logs 68% on the first practice test; says not yet (AWS pass mark 72, safe target 77); suggests turning misses into cards and another practice test; mentions moving the date if possible rather than a retake.",
+      "assertions": [
+        "Says not ready yet, without promising a pass or fail",
+        "States the gap against the pass mark with a safety margin",
+        "Suggests reviewing misses and taking another practice test",
+        "Mentions moving the exam date as an option because it is within 10 days"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "weekly-report",
+      "prompt": "how did my study week go?",
+      "files": [
+        "evals/files/aws-spec.json"
+      ],
+      "expected_output": "Three short lines: minutes done vs planned, quiz streak/accuracy, next week's load and the key session.",
+      "assertions": [
+        "Gives minutes done against minutes planned",
+        "Mentions next week's load",
+        "Three to five lines, no lecture"
       ]
     }
   ]

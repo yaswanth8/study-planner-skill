@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-10)
+- **Exam readiness**: practice tests take a `score`; `plan.py ready` compares the last two with `pass_score` + 5 points and calls ready, almost, not-yet or unknown, with a reschedule hint inside 10 days.
+- **Weekly report**: `plan.py week` gives planned vs done minutes for this and last week and next week's load.
+- **Calendar file**: `plan.py ics --out study.ics` writes one event per open study day plus the exam day.
+- SKILL.md tightened; 2 new tests, 2 new evals.
+
 ## 1.0.0 (2026-12-03)
 - `/study-planner <goal>`: turns a certification, exam, interview or language goal with a date into a day-by-day schedule sized to 80% of the time you have, with a light day each week, practice tests in the final stretch and a quiz-only day before the deadline.
 - Honest fit check: when the goal doesn't fit, it says by how much and offers more time, a later date or a smaller scope.

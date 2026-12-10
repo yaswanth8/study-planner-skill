@@ -91,6 +91,48 @@ class Track(unittest.TestCase):
         self.assertEqual([w for w in chk["warnings"] if "over" in w], [])
 
 
+
+class NewInV11(unittest.TestCase):
+    def plan(self):
+        return run("plan.py", "build", os.path.join(F, "aws-spec.json"))
+
+    def test_readiness_from_mock_scores(self):
+        plan = dict(self.plan(), pass_score=72)
+        mocks = [x for x in plan["sessions"] if x["kind"] == "mock"]
+        self.assertGreaterEqual(len(mocks), 2)
+        with tempfile.TemporaryDirectory() as t:
+            r = run("plan.py", "ready", write(t, "p.json", plan), "--today", "2026-12-21")
+            self.assertEqual(r["call"], "unknown")
+            mocks[0].update(done=True, score=68, doneAt="2027-01-20")
+            r = run("plan.py", "ready", write(t, "p.json", plan), "--today", plan["deadline"])
+            self.assertEqual(r["call"], "not-yet")
+            self.assertIn("consider", r)
+            mocks[1].update(done=True, score=81, doneAt="2027-01-27")
+            r = run("plan.py", "ready", write(t, "p.json", plan), "--today", "2027-01-28")
+            self.assertEqual((r["call"], r["trend"]), ("almost", 13))
+            mocks[0]["score"] = 79
+            self.assertEqual(run("plan.py", "ready", write(t, "p.json", plan), "--today", "2027-01-28")["call"], "ready")
+
+    def test_week_and_ics(self):
+        plan = self.plan()
+        first = plan["sessions"][0]["date"]
+        for x in plan["sessions"]:
+            if x["date"] == first:
+                x["done"] = True
+        with tempfile.TemporaryDirectory() as t:
+            p = write(t, "p.json", plan)
+            w = run("plan.py", "week", p, "--today", first)
+            self.assertGreater(w["this_week"]["planned_mins"], 0)
+            self.assertGreater(w["this_week"]["done_mins"], 0)
+            self.assertGreater(w["next_week"]["sessions"], 0)
+            out = os.path.join(t, "s.ics")
+            run("plan.py", "ics", p, "--out", out)
+            with open(out) as f:
+                text = f.read()
+        self.assertIn("BEGIN:VCALENDAR", text)
+        self.assertNotIn(f"DTSTART;VALUE=DATE:{first.replace('-', '')}", text)  # done days are left out
+        self.assertIn("SUMMARY:Study ", text)
+
 class Cards(unittest.TestCase):
     def test_add_dedupes(self):
         new = [{"topic": "t1", "q": "What does an IAM role give EC2?", "a": "Temporary credentials"},

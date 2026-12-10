@@ -6,13 +6,17 @@ Usage:
   python3 plan.py check plan.json                        # capacity and sanity warnings
   python3 plan.py status plan.json [--today YYYY-MM-DD]  # on track? today's sessions, overdue, per topic
   python3 plan.py replan plan.json [--today YYYY-MM-DD]  # move missed sessions forward from today
+  python3 plan.py ready plan.json [--today YYYY-MM-DD]   # exam readiness from practice-test scores
+  python3 plan.py week plan.json [--today YYYY-MM-DD]    # this week: planned vs done, last week, next week
+  python3 plan.py ics plan.json --out study.ics          # open sessions as calendar events
 
 spec.json (what build reads; everything but goal, deadline and topics has a default):
   {"id": "aws-saa", "goal": "Pass AWS Solutions Architect Associate", "kind": "cert",
    "done_means": "80%+ on two full practice exams, then pass", "start": "2026-12-07",
    "deadline": "2027-01-31", "capacity": {"mon": 60, "tue": 60, "wed": 60, "thu": 60, "fri": 30, "sat": 120, "sun": 0},
    "topics": [{"title": "IAM and security", "hours": 5}, {"title": "VPC networking", "hours": 6}],
-   "mocks": 2}
+   "mocks": 2, "pass_score": 72}
+A done practice test can carry "score" (percent). pass_score is the exam's pass mark (default 70).
 
 Rules (see references/planning.md): plan to 80% of each day's minutes; every 7th day is light (half);
 the day before the deadline is review only; sessions are 20-60 minutes of learning, plus one practice
@@ -369,11 +373,75 @@ def replan(plan, today):
     return out
 
 
+def ready(plan, today):
+    """Readiness from practice-test scores: the last two against pass_score + 5 points of margin."""
+    target = float(plan.get("pass_score") or 70)
+    scored = sorted((s for s in plan.get("sessions", []) if s["kind"] == "mock" and s.get("done") and isinstance(s.get("score"), (int, float))),
+                    key=lambda s: s.get("doneAt") or s["date"])
+    left = (d(plan["deadline"]) - today).days
+    open_mocks = [s for s in plan.get("sessions", []) if s["kind"] == "mock" and not s.get("done")]
+    out = {"pass_score": target, "scores": [{"date": (s.get("doneAt") or s["date"])[:10], "score": s["score"]} for s in scored],
+           "days_left": left, "mocks_left": len(open_mocks)}
+    if not scored:
+        out.update(call="unknown", why="No practice-test score yet." + (f" First one is on {open_mocks[0]['date']}." if open_mocks else " Add one: it's the best predictor."))
+        return out
+    last = [s["score"] for s in scored[-2:]]
+    trend = round(scored[-1]["score"] - scored[-2]["score"], 1) if len(scored) >= 2 else None
+    out["trend"] = trend
+    if min(last) >= target + 5:
+        out.update(call="ready", why=f"Last {'two scores' if len(last) == 2 else 'score'} {', '.join(f'{x:g}%' for x in last)} clear the {target:g}% pass mark with margin.")
+    elif last[-1] >= target:
+        out.update(call="almost", why=f"{last[-1]:g}% passes, but with under 5 points of margin; one more test above {target + 5:g}% makes it safe.")
+    else:
+        gap = round(target + 5 - last[-1], 1)
+        out.update(call="not-yet", why=f"{last[-1]:g}% is {gap:g} points short of a safe {target + 5:g}%.")
+        if left <= 10:
+            out["consider"] = "The exam is close; if it can be moved, a 1-2 week delay usually costs less than a retake."
+    return out
+
+
+def week(plan, today):
+    mon = today - dt.timedelta(days=today.weekday())
+    def span(a):
+        b = a + dt.timedelta(days=6)
+        ss = [s for s in plan.get("sessions", []) if a.isoformat() <= s["date"] <= b.isoformat() and s["kind"] != "review"]
+        return {"from": a.isoformat(), "to": b.isoformat(), "planned_mins": sum(s["mins"] for s in ss),
+                "done_mins": sum(s["mins"] for s in ss if s.get("done")), "sessions": len(ss), "done": sum(1 for s in ss if s.get("done"))}
+    extra = [s for s in plan.get("sessions", []) if s.get("done") and s.get("unplanned") and mon.isoformat() <= s["date"] <= today.isoformat()]
+    this = span(mon)
+    this["unplanned_mins"] = sum(s["mins"] for s in extra)
+    return {"this_week": this, "last_week": span(mon - dt.timedelta(days=7)), "next_week": span(mon + dt.timedelta(days=7))}
+
+
+def ics(plan):
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//study-planner//EN", "CALSCALE:GREGORIAN"]
+    esc = lambda t: re.sub(r"([,;\\])", r"\\\1", str(t))
+    by_day = {}
+    for s in plan.get("sessions", []):
+        if not s.get("done"):
+            by_day.setdefault(s["date"], []).append(s)
+    titles = {t["id"]: t["title"] for t in plan.get("topics", [])}
+    for day, ss in sorted(by_day.items()):
+        mins = sum(x["mins"] for x in ss)
+        main = next((x for x in ss if x["kind"] != "review"), ss[0])
+        title = f"Study {mins} min: " + (titles.get(main.get("topic")) or main["text"])
+        desc = "\\n".join(esc(f"{x['mins']} min {x['text']}") for x in ss)
+        nxt = (d(day) + dt.timedelta(days=1)).isoformat().replace("-", "")
+        lines += ["BEGIN:VEVENT", f"UID:{plan.get('id', 'plan')}-{day}@study-planner", f"DTSTAMP:{day.replace('-', '')}T000000Z",
+                  f"DTSTART;VALUE=DATE:{day.replace('-', '')}", f"DTEND;VALUE=DATE:{nxt}", f"SUMMARY:{esc(title)}",
+                  f"DESCRIPTION:{desc}", "END:VEVENT"]
+    dl = plan["deadline"]
+    lines += ["BEGIN:VEVENT", f"UID:{plan.get('id', 'plan')}-deadline@study-planner", f"DTSTAMP:{dl.replace('-', '')}T000000Z",
+              f"DTSTART;VALUE=DATE:{dl.replace('-', '')}", f"SUMMARY:{esc(plan['goal'])}", "END:VEVENT", "END:VCALENDAR"]
+    return "\r\n".join(lines) + "\r\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["build", "check", "status", "replan"])
+    ap.add_argument("cmd", choices=["build", "check", "status", "replan", "ready", "week", "ics"])
     ap.add_argument("file")
     ap.add_argument("--today")
+    ap.add_argument("--out")
     a = ap.parse_args()
     today = d(a.today) if a.today else dt.date.today()
     data = json.load(sys.stdin if a.file == "-" else open(a.file))
@@ -383,6 +451,15 @@ def main():
         out = check(data)
     elif a.cmd == "status":
         out = status(data, today)
+    elif a.cmd == "ready":
+        out = ready(data, today)
+    elif a.cmd == "week":
+        out = week(data, today)
+    elif a.cmd == "ics":
+        with open(a.out or "study.ics", "w", encoding="utf-8", newline="") as f:
+            f.write(ics(data))
+        print(json.dumps({"wrote": a.out or "study.ics"}))
+        return
     else:
         out = replan(data, today)
     json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
