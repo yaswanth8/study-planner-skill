@@ -35,6 +35,7 @@ Weeks 3–9: VPC to resilient design · practice tests Sat Jan 30 and Sat Feb 6 
 - **A private dashboard.** On plans with artifacts, one **Study Planner** page shows the countdown, whether you're on track, today's sessions to tick off, a flip-card quiz, progress and quiz accuracy per topic, the next 14 days and a streak grid. Nobody else can see it unless you share it.
 - **Honest progress and easy re-planning.** "Am I on track?" gets the numbers and your weakest topic. Missed a week? It keeps what you've done and moves the rest forward without piling it onto today.
 - **Am I ready?** Log your practice-test scores and it gives an honest call against the pass mark with a safety margin: ready, almost or not yet, and what to do next.
+- **Learning digest from saved links.** Drop in articles, videos and docs you want to learn from. They're cleaned, de-duplicated and filed under the right topic; once you've read one you get a short summary, the key takeaways and quiz cards from them, plus a digest of what you read this week and what to read next.
 - **Weekly report.** Minutes done against plan, quiz streak and accuracy, and next week's load in three lines.
 - **Study sessions in your calendar.** A `.ics` file with every study day and the exam day.
 - **Asks little.** At most the date and how much time you have, only when you didn't say.

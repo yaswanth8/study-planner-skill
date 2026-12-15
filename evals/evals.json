@@ -77,6 +77,22 @@
         "Mentions next week's load",
         "Three to five lines, no lecture"
       ]
+    },
+    {
+      "id": 7,
+      "name": "learning-digest",
+      "prompt": "save these for my AWS prep: https://www.youtube.com/watch?v=abc123&utm_source=newsletter (VPC deep dive, 25 min) and https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html . also I read the subnets article yesterday, it said a subnet lives in one AZ and route tables control traffic. what should I read next?",
+      "files": [
+        "evals/files/aws-spec.json"
+      ],
+      "expected_output": "Saves two links (tracking parameter removed, VPC video to the VPC topic, IAM best practices to IAM), records the subnets article as read with 2 takeaways and 2-3 quiz cards, and names what to read next based on the plan's next topic.",
+      "assertions": [
+        "The saved YouTube URL has no utm_source parameter",
+        "Each link is matched to a plan topic (VPC, IAM)",
+        "The subnets article gets takeaways including that a subnet lives in one Availability Zone",
+        "Creates or offers 2 or more quiz cards from the takeaways",
+        "Names a specific link to read next"
+      ]
     }
   ]
 }

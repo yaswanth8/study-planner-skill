@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-12-15)
+- **Learning digest from saved links**: new `scripts/digest.py`. `add` saves links (articles, videos, docs, papers, courses) without duplicates: it strips tracking parameters, normalizes YouTube links, guesses the type and matches each to a plan topic by title. `digest` reports what was read in the last week with its summary and takeaways, what still needs digesting, 3 links to read next for the topic the plan reaches next (shortest first), the unread backlog and links saved over 30 days ago.
+- Digesting a link means a short summary, 2-4 takeaways and 2-4 quiz cards from them, so reading turns into spaced-repetition review. The weekly report can include the digest.
+- The dashboard has a Reading list panel (unread links for the plan, next topic first, with Mark read).
+- New `references/digest.md`; 2 new tests, 1 new eval.
+
 ## 1.1.0 (2026-12-10)
 - **Exam readiness**: practice tests take a `score`; `plan.py ready` compares the last two with `pass_score` + 5 points and calls ready, almost, not-yet or unknown, with a reschedule hint inside 10 days.
 - **Weekly report**: `plan.py week` gives planned vs done minutes for this and last week and next week's load.

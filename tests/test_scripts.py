@@ -172,5 +172,39 @@ class Cards(unittest.TestCase):
         self.assertEqual(st["mature"], 1)
 
 
+class Digest(unittest.TestCase):
+    PLAN = {"id": "aws", "topics": [{"id": "t1", "title": "IAM and security"}, {"id": "t2", "title": "VPC networking"}],
+            "sessions": [{"date": "2026-12-16", "topic": "t2"}, {"date": "2026-12-20", "topic": "t1"}]}
+
+    def test_add_cleans_and_dedupes(self):
+        with tempfile.TemporaryDirectory() as t:
+            new = [{"url": "https://www.youtube.com/watch?v=abc&utm_source=x&t=40", "title": "VPC deep dive", "mins": 25},
+                   "https://arxiv.org/abs/1234.5678?utm_campaign=y#sec2", {"url": "youtu.be/abc", "title": "same video"}]
+            existing = [{"id": "old", "url": "https://arxiv.org/abs/1234.5678/"}]
+            out = run("digest.py", "add", write(t, "n.json", new), "--existing", write(t, "e.json", existing),
+                      "--plan", write(t, "p.json", self.PLAN), "--today", "2026-12-15")
+        self.assertEqual(len(out["docs"]), 1)
+        v = out["docs"][0]["data"]
+        self.assertEqual((v["url"], v["type"], v["topic"], v["status"]), ("https://youtube.com/watch?v=abc", "video", "t2", "saved"))
+        self.assertEqual(sorted(x["why"] for x in out["skipped"]), ["already saved", "already saved"])
+
+    def test_digest_next_and_stale(self):
+        links = [{"id": "a", "url": "https://a.com", "title": "IAM policies", "topic": "t1", "mins": 10, "added": "2026-12-10", "status": "saved"},
+                 {"id": "b", "url": "https://b.com", "title": "VPC peering", "topic": "t2", "mins": 40, "added": "2026-12-12", "status": "saved"},
+                 {"id": "c", "url": "https://c.com", "title": "Old blog", "added": "2026-10-01", "status": "saved"},
+                 {"id": "d", "url": "https://d.com", "title": "Subnets explained", "topic": "t2", "mins": 15, "status": "read",
+                  "readAt": "2026-12-13", "takeaways": ["A subnet lives in one AZ"], "cards": ["x", "y"]},
+                 {"id": "e", "url": "https://e.com", "title": "NAT gateways", "status": "read", "readAt": "2026-12-14"}]
+        with tempfile.TemporaryDirectory() as t:
+            r = run("digest.py", "digest", write(t, "l.json", links), "--plan", write(t, "p.json", self.PLAN), "--today", "2026-12-15")
+            md = subprocess.run([sys.executable, os.path.join(S, "digest.py"), "digest", write(t, "l2.json", links), "--today", "2026-12-15", "--md"],
+                                capture_output=True, text=True, check=True).stdout
+        self.assertEqual([x["id"] for x in r["next"]], ["b", "a", "c"])
+        self.assertEqual([x["id"] for x in r["stale"]], ["c"])
+        self.assertEqual((len(r["read"]), r["cardsMade"]), (2, 2))
+        self.assertEqual([x["id"] for x in r["needsDigest"]], ["e"])
+        self.assertIn("A subnet lives in one AZ", md)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -100,6 +100,9 @@ select { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); backg
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; max-width: calc(100vw - 32px) }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr } h1 { font-size: 1.55rem } }
 @media (max-width: 420px) { .days { grid-template-columns: 1fr 1fr } .grades button small { display: none } }
+.reads { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.reads li { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap }
+.reads a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere } .reads small { color: var(--muted) }
 </style>
 
 <main>
@@ -165,6 +168,11 @@ select { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); backg
       <h2 id="h-next">Next 14 days</h2>
       <div class="days" id="days"></div>
     </section>
+    <section class="panel" id="reads-panel" hidden aria-labelledby="h-reads">
+      <h2 id="h-reads">Reading list</h2>
+      <ul class="reads" id="reads"></ul>
+      <div class="legend" id="reads-sum"></div>
+    </section>
     <section class="panel" aria-labelledby="h-streak">
       <h2 id="h-streak">Study days</h2>
       <div class="heat-wrap"><div class="heat" id="heat" role="img" aria-label="Study activity"></div></div>
@@ -188,6 +196,29 @@ select { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); backg
   const hm = (m) => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h} h ${r} m` : `${h} h`) : `${r} m` };
   const fmt = (s, o) => { try { return parse(s).toLocaleDateString(undefined, o || { month: 'short', day: 'numeric' }) } catch { return s } };
   const today = ymd(new Date());
+  let links = [];
+
+  // Saved links (links/<id>): unread ones for this plan, the plan's next topics first (same order as digest.py)
+  function renderReads() {
+    const p = plan(); const names = Object.fromEntries(((p && p.topics) || []).map(t => [t.id, t.title || t.name]));
+    const order = []; ((p && p.sessions) || []).filter(s => s.date >= today && !s.done && s.topic).sort((a, b) => a.date.localeCompare(b.date)).forEach(s => { if (!order.includes(s.topic)) order.push(s.topic) });
+    const rank = (x) => (order.includes(x.topic) ? order.indexOf(x.topic) : order.length) * 1e4 + (Number(x.mins) || 30);
+    const mine = links.filter(x => x && x.url && (!x.plan || !p || x.plan === p.id) && x.status !== 'archived');
+    const unread = mine.filter(x => (x.status || 'saved') === 'saved').sort((a, b) => rank(a) - rank(b));
+    const weekAgo = addDays(today, -7), readWeek = mine.filter(x => x.status === 'read' && String(x.readAt || '').slice(0, 10) > weekAgo);
+    $('reads-panel').hidden = !mine.length;
+    $('reads').replaceChildren(...unread.slice(0, 6).map(x => {
+      const li = el('li'), left = el('div'), a = el('a', null, x.title || x.url);
+      a.href = /^https:\/\//.test(x.url) ? x.url : '#'; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      left.append(a, el('small', null, ' ' + [names[x.topic] || '', x.mins ? x.mins + ' min' : '', x.type || ''].filter(Boolean).join(' · ')));
+      li.append(left);
+      if (canWrite) { const b = el('button', null, 'Mark read'); b.type = 'button';
+        b.onclick = async () => { try { await db.doc('links/' + x.id).update({ status: 'read', readAt: today }); toast('Marked read. Ask Claude for the digest and quiz cards.') } catch { toast('Could not save. Try again.') } };
+        li.append(b) }
+      return li;
+    }));
+    $('reads-sum').textContent = `${unread.length} unread${unread.length > 6 ? ' (top 6 shown)' : ''} · ${readWeek.length} read this week`;
+  }
 
   // Same rules as scripts/srs.py
   const INTERVAL = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
@@ -396,7 +427,9 @@ select { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); backg
         .sort((a, b) => ((a.status || 'active') === 'active' ? 0 : 1) - ((b.status || 'active') === 'active' ? 0 : 1) || String(a.deadline || '').localeCompare(String(b.deadline || '')));
       if (!plans.some(p => p.id === current)) current = plans[0]?.id || null;
       if (!queue.length) render(); else renderTopics(plan());
+      renderReads();
     }, () => { clearTimeout(timer); status('The plan stopped updating. Reload the page to reconnect.') });
+    db.collection('links').onSnapshot((snap) => { links = snap.docs.map(d => ({ ...d.data(), id: d.id })); renderReads() }, () => {});
     db.collection('cards').onSnapshot((snap) => {
       cards = snap.docs.map(d => ({ ...d.data(), id: d.id }));
       if (queue.length) { const by = Object.fromEntries(cards.map(c => [c.id, c])); queue = queue.map(c => ({ ...(by[c.id] || c), ...c })) }
