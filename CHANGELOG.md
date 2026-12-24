@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (2026-12-24)
+- **Mistake log**: `srs.py mistakes` shows why practice questions go wrong (didn't know it, mixed up, misread, careless, time, guess), the fix for each, and turns real gaps into cards.
+- **Cram plan**: `srs.py cram --mins 60` splits the last days over your weakest topics.
+- Description shortened to fit the 1,024-character limit for uploads; shorter instructions.
+- New tests, 1 new eval; README version line corrected.
+
 ## 1.2.0 (2026-12-15)
 - **Learning digest from saved links**: new `scripts/digest.py`. `add` saves links (articles, videos, docs, papers, courses) without duplicates: it strips tracking parameters, normalizes YouTube links, guesses the type and matches each to a plan topic by title. `digest` reports what was read in the last week with its summary and takeaways, what still needs digesting, 3 links to read next for the topic the plan reaches next (shortest first), the unread backlog and links saved over 30 days ago.
 - Digesting a link means a short summary, 2-4 takeaways and 2-4 quiz cards from them, so reading turns into spaced-repetition review. The weekly report can include the digest.
