@@ -93,6 +93,19 @@
         "Creates or offers 2 or more quiz cards from the takeaways",
         "Names a specific link to read next"
       ]
+    },
+    {
+      "id": 8,
+      "name": "mistake-log",
+      "prompt": "I got 14 wrong on my AWS practice test. 6 I just misread, 5 I didn't know (mostly VPC), 3 I ran out of time. what do I do now?",
+      "files": [],
+      "expected_output": "Says 9 of 14 were technique (misread or time), gives a fix for each, plans one VPC session and cards for the 5 gaps.",
+      "assertions": [
+        "Says most misses were technique, not knowledge",
+        "Gives a concrete fix for misreading and for time",
+        "Targets VPC for study",
+        "Does not reproduce real exam questions"
+      ]
     }
   ]
 }

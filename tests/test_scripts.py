@@ -206,5 +206,38 @@ class Digest(unittest.TestCase):
         self.assertIn("A subnet lives in one AZ", md)
 
 
+class MistakesAndCram(unittest.TestCase):
+    LOG = [{"date": "2026-12-14", "topic": "t1", "why": "knowledge", "q": "Default VPC limit?", "a": "5 per region"},
+           {"date": "2026-12-14", "topic": "t1", "why": "misread", "q": "x", "a": "y"},
+           {"date": "2026-11-25", "topic": "t2", "why": "time"},
+           {"date": "2026-08-01", "topic": "t2", "why": "time"}]
+
+    def test_mistakes(self):
+        with tempfile.TemporaryDirectory() as t:
+            r = run("srs.py", "mistakes", write(t, "m.json", self.LOG), "--today", "2026-12-15")
+        self.assertEqual((r["misses"], r["exam_technique_share"]), (3, 67))
+        self.assertEqual(r["topics"][0], {"topic": "t1", "misses": 2, "last14": 2, "before": 0})
+        self.assertEqual([c["q"] for c in r["cards"]], ["Default VPC limit?"])
+
+    def test_cram_splits_time_by_weakness(self):
+        cards = [{"id": "a", "topic": "t1", "q": "q1", "a": "a1", "box": 1, "lapses": 3}, {"id": "b", "topic": "t2", "q": "q2", "a": "a2", "box": 2},
+                 {"id": "c", "topic": "t3", "q": "q3", "a": "a3", "box": 5}]
+        with tempfile.TemporaryDirectory() as t:
+            r = run("srs.py", "cram", write(t, "c.json", cards), "--mins", "45", "--mistakes", write(t, "m.json", self.LOG), "--today", "2026-12-15")
+        self.assertEqual([x["topic"] for x in r["topics"]], ["t1", "t2"])
+        self.assertGreater(r["topics"][0]["mins"], r["topics"][1]["mins"])
+        self.assertLessEqual(sum(x["mins"] for x in r["topics"]), 45)
+        self.assertEqual(r["strong"], ["t3"])
+
+
+class Frontmatter(unittest.TestCase):
+    def test_description_can_be_uploaded(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "study-planner", "SKILL.md"), encoding="utf-8") as f:
+            desc = next(l for l in f if l.startswith("description: "))[len("description: "):].strip()
+        self.assertLessEqual(len(desc), 1024)
+        self.assertNotIn(": ", desc)  # an unquoted colon breaks the YAML header
+        self.assertNotRegex(desc, "[<>]")
+
+
 if __name__ == "__main__":
     unittest.main()
