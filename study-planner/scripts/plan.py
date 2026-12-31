@@ -16,7 +16,10 @@ spec.json (what build reads; everything but goal, deadline and topics has a defa
    "deadline": "2027-01-31", "capacity": {"mon": 60, "tue": 60, "wed": 60, "thu": 60, "fri": 30, "sat": 120, "sun": 0},
    "topics": [{"title": "IAM and security", "hours": 5}, {"title": "VPC networking", "hours": 6}],
    "mocks": 2, "pass_score": 72}
-A done practice test can carry "score" (percent). pass_score is the exam's pass mark (default 70).
+Optional: "daysOff": ["2026-12-25", {"from": "2027-01-02", "to": "2027-01-05"}] (no study on those dates).
+A done practice test can carry "score" (percent). pass_score is the exam's pass mark (default 70). For an exam not
+scored in percent add "scale": [0, 9] (IELTS) or [260, 340] (GRE). A done session can carry "actual" minutes:
+status then reports the real pace and `replan --pace` resizes what's left by it.
 
 Rules (see references/planning.md): plan to 80% of each day's minutes; every 7th day is light (half);
 the day before the deadline is review only; sessions are 20-60 minutes of learning, plus one practice
@@ -49,7 +52,20 @@ def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-")[:40] or "x"
 
 
+def days_off(plan):
+    """Dates with no study: "2026-12-25", or a range {"from": .., "to": ..}."""
+    out = set()
+    for x in plan.get("daysOff") or []:
+        a, b = (d(x["from"]), d(x.get("to") or x["from"])) if isinstance(x, dict) else (d(x), d(x))
+        while a <= b:
+            out.add(a)
+            a += dt.timedelta(days=1)
+    return out
+
+
 def capacity(plan, day):
+    if plan.get("daysOff") and day in days_off(plan):
+        return 0
     cap = {**DEFAULT_CAP, **(plan.get("capacity") or {})}
     return int(cap.get(DAYS[day.weekday()], 0) or 0)
 
@@ -302,6 +318,19 @@ def check(plan):
     return {"ok": not warn, "warnings": warn, "days": days}
 
 
+def pace(plan):
+    """Real minutes against planned, from sessions logged with "actual". Needs 3 to say anything."""
+    rows = [s for s in plan.get("sessions", []) if s.get("done") and s["kind"] in ("learn", "practice")
+            and isinstance(s.get("actual"), (int, float)) and s["actual"] > 0 and s.get("mins")]
+    if len(rows) < 3:
+        return None
+    ratio = round(sum(s["actual"] for s in rows) / sum(s["mins"] for s in rows), 2)
+    open_ = sum(s["mins"] for s in plan.get("sessions", []) if not s.get("done") and s["kind"] in ("learn", "practice"))
+    return {"sessions": len(rows), "ratio": ratio, "extra_mins": round(open_ * (ratio - 1)),
+            "advice": f"sessions take {ratio:g}x the plan: run replan --pace" if ratio >= 1.2 else
+                      f"faster than planned ({ratio:g}x): replan --pace frees time for practice" if ratio <= 0.8 else "on pace"}
+
+
 def status(plan, today):
     t = today.isoformat()
     ss = plan.get("sessions", [])
@@ -328,7 +357,7 @@ def status(plan, today):
                    "behind: run replan to move missed sessions forward"),
         "today": [s for s in ss if s["date"] == t], "today_limit": lim,
         "overdue": sorted(behind, key=lambda s: s["date"])[:3],
-        "topics": topics,
+        "topics": topics, "pace": pace(plan),
     }
 
 
@@ -343,9 +372,10 @@ def merge(items):
     return out
 
 
-def replan(plan, today):
+def replan(plan, today, scale=1.0):
     """Keep what is done; drop missed quizzes (the card queue covers them); re-place every other open session from today."""
     t = today.isoformat()
+    first = max(today, d(plan["start"])) if plan.get("start") else today
     ss = plan.get("sessions", [])
     done = [s for s in ss if s.get("done")]
     todo = [dict(s) for s in ss if not s.get("done") and s["kind"] != "review"]
@@ -358,7 +388,10 @@ def replan(plan, today):
         s.pop("id", None)
         s["text"] = PART.sub("", s["text"])
     work = merge(work)
-    new, left, limits = place(plan, work, mocks, today, done_sessions=done)
+    if scale != 1:
+        for s in work:
+            s["mins"] = max(MIN_CHUNK, round(s["mins"] * scale / 5) * 5)
+    new, left, limits = place(plan, work, mocks, first, done_sessions=done)
     for s in new:
         if s["kind"] == "review":
             s.pop("id", None)
@@ -374,8 +407,10 @@ def replan(plan, today):
 
 
 def ready(plan, today):
-    """Readiness from practice-test scores: the last two against pass_score + 5 points of margin."""
+    """Readiness from practice-test scores: the last two against pass_score + 5% of the scale as margin."""
     target = float(plan.get("pass_score") or 70)
+    lo, hi = plan.get("scale") or (0, 100)
+    margin, u = round((hi - lo) * 0.05, 1), "%" if (lo, hi) == (0, 100) else ""
     scored = sorted((s for s in plan.get("sessions", []) if s["kind"] == "mock" and s.get("done") and isinstance(s.get("score"), (int, float))),
                     key=lambda s: s.get("doneAt") or s["date"])
     left = (d(plan["deadline"]) - today).days
@@ -388,13 +423,14 @@ def ready(plan, today):
     last = [s["score"] for s in scored[-2:]]
     trend = round(scored[-1]["score"] - scored[-2]["score"], 1) if len(scored) >= 2 else None
     out["trend"] = trend
-    if min(last) >= target + 5:
-        out.update(call="ready", why=f"Last {'two scores' if len(last) == 2 else 'score'} {', '.join(f'{x:g}%' for x in last)} clear the {target:g}% pass mark with margin.")
+    if min(last) >= target + margin:
+        out.update(call="ready", why=f"Last {'two scores' if len(last) == 2 else 'score'} {', '.join(f'{x:g}{u}' for x in last)} clear the {target:g}{u} pass mark with margin.")
     elif last[-1] >= target:
-        out.update(call="almost", why=f"{last[-1]:g}% passes, but with under 5 points of margin; one more test above {target + 5:g}% makes it safe.")
+        out.update(call="almost", why=f"{last[-1]:g}{u} passes, but " + (f"the test before was {last[0]:g}{u}" if last[-1] >= target + margin else f"with under {margin:g} points of margin")
+                   + f"; one more test at {target + margin:g}{u} or above makes it safe.")
     else:
-        gap = round(target + 5 - last[-1], 1)
-        out.update(call="not-yet", why=f"{last[-1]:g}% is {gap:g} points short of a safe {target + 5:g}%.")
+        gap = round(target + margin - last[-1], 1)
+        out.update(call="not-yet", why=f"{last[-1]:g}{u} is {gap:g} points short of a safe {target + margin:g}{u}.")
         if left <= 10:
             out["consider"] = "The exam is close; if it can be moved, a 1-2 week delay usually costs less than a retake."
     return out
@@ -442,6 +478,7 @@ def main():
     ap.add_argument("file")
     ap.add_argument("--today")
     ap.add_argument("--out")
+    ap.add_argument("--pace", action="store_true", help="replan: resize what's left by the real pace")
     a = ap.parse_args()
     today = d(a.today) if a.today else dt.date.today()
     data = json.load(sys.stdin if a.file == "-" else open(a.file))
@@ -461,7 +498,10 @@ def main():
         print(json.dumps({"wrote": a.out or "study.ics"}))
         return
     else:
-        out = replan(data, today)
+        p = pace(data) if a.pace else None
+        out = replan(data, today, p["ratio"] if p else 1.0)
+        if a.pace:
+            out["pace"] = p or "log real minutes on at least 3 sessions first"
     json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
     print()
 

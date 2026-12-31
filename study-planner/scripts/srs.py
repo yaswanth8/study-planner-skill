@@ -7,6 +7,7 @@ Usage:
   python3 srs.py grade cards.json grades.json [--today D] [--deadline D]           # [{"id": .., "grade": "good"}] -> updated docs
   python3 srs.py stats cards.json [--today D] [--plan ID]                          # accuracy per topic, weak topics, next 7 days, streak
   python3 srs.py mistakes log.json [--today D] [--plan ID]                         # why answers go wrong, by reason and topic
+  python3 srs.py leeches cards.json [--plan ID]                                    # cards forgotten 3+ times, and how to rewrite each
   python3 srs.py cram cards.json [--mins 60] [--mistakes log.json] [--plan ID]     # last-days review: weakest topics first
 
 A mistake (practice-test miss): {"date": "2026-12-08", "plan": "aws-saa", "topic": "t1", "why": "knowledge",
@@ -114,7 +115,10 @@ def due(cards, today, plan=None, limit=20):
 
 def grade(cards, grades, today, deadline=None):
     by = {c["id"]: c for c in cards}
-    docs, missing = [], []
+    docs, missing, first = [], [], {}
+    for g in grades:  # a card asked again in the same quiz keeps its first grade: that is what they remembered
+        first.setdefault(g.get("id"), g)
+    grades = list(first.values())
     for g in grades:
         c = by.get(g.get("id"))
         if not c:
@@ -192,6 +196,20 @@ def mistakes(log, today, plan=None):
                       if m.get("q") and m.get("a") and m.get("why") not in ("misread", "careless", "time")]}
 
 
+def leeches(cards, today, plan=None, limit=5):
+    """Leeches: cards forgotten again and again. Repeating them doesn't work; rewriting them does."""
+    pool = [c for c in cards if (not plan or c.get("plan") == plan) and not c.get("suspended")]
+    rows = []
+    for c in pool:
+        lapses = int(c.get("lapses") or 0)
+        recent = [h["g"] for h in (c.get("hist") or [])[-5:]]
+        if lapses >= 3 or recent.count("again") >= 3:
+            a = str(c.get("a") or "")
+            fix = "split it: one fact per card" if len(a) > 120 or a.count(",") >= 3 else "rewrite it with a cue: an example, a contrast or a picture"
+            rows.append({"id": c.get("id"), "topic": c.get("topic"), "q": c.get("q"), "a": a, "lapses": lapses, "fix": fix})
+    return {"leeches": len(rows), "cards": sorted(rows, key=lambda r: -r["lapses"])[:limit]}
+
+
 def cram(cards, today, mins=60, log=(), plan=None):
     """Split the minutes over the weakest topics. Weakness: forgotten cards, low boxes and recent practice-test misses."""
     cards = [c for c in cards if (not plan or c.get("plan") == plan) and not c.get("suspended")]
@@ -220,7 +238,7 @@ def cram(cards, today, mins=60, log=(), plan=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["add", "due", "grade", "stats", "mistakes", "cram"])
+    ap.add_argument("cmd", choices=["add", "due", "grade", "stats", "mistakes", "cram", "leeches"])
     ap.add_argument("file")
     ap.add_argument("grades", nargs="?")
     ap.add_argument("--plan")
@@ -241,6 +259,8 @@ def main():
         out = mistakes(load(a.file), today, a.plan)
     elif a.cmd == "cram":
         out = cram(load(a.file), today, a.mins, load(a.mistakes), a.plan)
+    elif a.cmd == "leeches":
+        out = leeches(load(a.file), today, a.plan)
     elif a.cmd == "due":
         out = due(load(a.file), today, a.plan, a.limit)
     elif a.cmd == "grade":

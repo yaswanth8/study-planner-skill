@@ -106,6 +106,18 @@
         "Targets VPC for study",
         "Does not reproduce real exam questions"
       ]
+    },
+    {
+      "id": 9,
+      "name": "days-off-and-ielts",
+      "prompt": "IELTS on feb 14, need band 7. 1 hour a day but I'm away jan 16-18. my last two mocks were 7.5 and 8",
+      "expected_output": "Plans nothing on Jan 16-18, and says ready on the band scale, not as a percentage.",
+      "files": [],
+      "assertions": [
+        "No sessions on January 16, 17 or 18",
+        "Treats 7 as a band on a 0 to 9 scale",
+        "Says they are on course, with the scores behind it"
+      ]
     }
   ]
 }
