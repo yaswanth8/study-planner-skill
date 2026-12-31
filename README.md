@@ -1,6 +1,6 @@
 # Study planner: a Claude skill
 
-Version 1.3.0 · [Changelog](CHANGELOG.md)
+Version 1.4.0 · [Changelog](CHANGELOG.md)
 
 Tell Claude what you're preparing for and by when. It builds a day-by-day study schedule that fits the time you actually have, quizzes you with spaced-repetition flashcards so it sticks, and keeps a private **Study Planner** dashboard that shows whether you're on track.
 
@@ -29,6 +29,8 @@ Weeks 3–9: VPC to resilient design · practice tests Sat Jan 30 and Sat Feb 6 
 58 sessions · 44 h planned of your 51 h free · learning done by Feb 9.
 ```
 
+- **Works around your life.** Give it your trip dates and it plans around them.
+- **Learns your pace.** If 30-minute sessions take you 45, it re-plans with the truth.
 - **Why you miss questions.** Logs wrong answers by reason, so you know whether to study more or slow down and read the question.
 - **Last-days cram plan.** Splits the time you have over your weakest topics, nothing new.
 - **Realistic by default.** It plans to 80% of the time you give it, keeps one light day a week and leaves the day before the exam for a quiz. If the goal doesn't fit, it says by how much and offers more time, a later date or a smaller scope.

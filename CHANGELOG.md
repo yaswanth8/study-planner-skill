@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 (2026-12-31)
+- **Days off**: `daysOff` keeps trips and holidays free and plans around them.
+- **Real pace**: log how long sessions really take; `status` shows your pace and `replan --pace` resizes the rest.
+- **Cards that never stick**: `srs.py leeches` finds cards forgotten three or more times and says how to rewrite each.
+- **Exams not scored in percent**: `scale` for IELTS bands, GRE and similar in the readiness call.
+- **Fixed**: replanning before the start date put sessions before it; a card missed and then passed in the same sitting counted as known.
+- Shorter instructions; 6 back-test cases in `tests/test_backtest.py`, 1 new eval.
+
 ## 1.3.0 (2026-12-24)
 - **Mistake log**: `srs.py mistakes` shows why practice questions go wrong (didn't know it, mixed up, misread, careless, time, guess), the fix for each, and turns real gaps into cards.
 - **Cram plan**: `srs.py cram --mins 60` splits the last days over your weakest topics.
